@@ -21,7 +21,7 @@ export function AdminPermissionsPage() {
     <div className="mx-auto max-w-5xl px-6 py-8">
       <h1 className="text-2xl font-semibold">Permissions</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Control exactly what each person can see and request. Nothing is allowed until you grant it.
+        Approved users can request General and Social meetings unless you turn that off here. Project access has to be granted.
       </p>
 
       <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-[220px_1fr]">

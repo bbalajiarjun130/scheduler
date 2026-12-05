@@ -40,26 +40,49 @@ describe("granular permissions", () => {
     adminCookies = await signupAndLoginAdmin();
   });
 
-  it("denies a general meeting request by default (deny-by-default posture)", async () => {
-    const { cookies } = await signupApprovedUser(adminCookies, "nopriv@example.com");
-    const res = await request(app).post("/api/meeting-requests").set("Cookie", cookies).send({
-      category: "general",
-      title: "Chat",
-      start: farFutureWeekday().toISOString(),
-      durationMinutes: 30,
-      format: "online",
-    });
-    expect(res.status).toBe(403);
-  });
-
-  it("denies browsing general availability without canSeeGeneralAvailability", async () => {
-    const { cookies } = await signupApprovedUser(adminCookies, "nopriv2@example.com");
+  it("lets an approved user see availability and request a general meeting with no grants", async () => {
+    const { cookies } = await signupApprovedUser(adminCookies, "default@example.com");
     const start = farFutureWeekday();
-    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-    const res = await request(app)
+    const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    const availability = await request(app)
       .get("/api/meeting-requests/availability")
       .query({ start: start.toISOString(), end: end.toISOString(), durationMinutes: 30, category: "general" })
       .set("Cookie", cookies);
+    expect(availability.status).toBe(200);
+    expect(availability.body.slots.length).toBeGreaterThan(0);
+
+    const res = await request(app).post("/api/meeting-requests").set("Cookie", cookies).send({
+      category: "general",
+      title: "Chat",
+      start: start.toISOString(),
+      durationMinutes: 30,
+      format: "in_person",
+    });
+    expect(res.status).toBe(201);
+  });
+
+  it("lets the admin switch general scheduling off for one user", async () => {
+    const { cookies, id } = await signupApprovedUser(adminCookies, "blocked@example.com");
+    await request(app)
+      .patch(`/api/permissions/users/${id}`)
+      .set("Cookie", adminCookies)
+      .send({ canRequestGeneral: false, canSeeGeneralAvailability: false });
+
+    const start = farFutureWeekday();
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    const availability = await request(app)
+      .get("/api/meeting-requests/availability")
+      .query({ start: start.toISOString(), end: end.toISOString(), durationMinutes: 30, category: "general" })
+      .set("Cookie", cookies);
+    expect(availability.status).toBe(403);
+
+    const res = await request(app).post("/api/meeting-requests").set("Cookie", cookies).send({
+      category: "general",
+      title: "Chat",
+      start: start.toISOString(),
+      durationMinutes: 30,
+      format: "online",
+    });
     expect(res.status).toBe(403);
   });
 

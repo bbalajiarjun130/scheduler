@@ -52,6 +52,7 @@ export function NewRequestDialog({ onClose, onCreated }: { onClose: () => void; 
     data: slots = [],
     refetch,
     isFetching,
+    isError,
   } = useQuery({
     queryKey: ["availability", rangeFrom, rangeTo, duration, category, projectId],
     queryFn: () => fetchAvailability(new Date(rangeFrom), new Date(rangeTo), duration, category, projectId || undefined),
@@ -190,7 +191,7 @@ export function NewRequestDialog({ onClose, onCreated }: { onClose: () => void; 
             </Button>
           </div>
 
-          {slotsLoaded && !isFetching && slots.length === 0 && (
+          {slotsLoaded && !isFetching && !isError && slots.length === 0 && (
             <p className="text-sm text-muted-foreground">No open times in that range.</p>
           )}
 
