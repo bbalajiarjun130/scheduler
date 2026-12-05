@@ -116,8 +116,9 @@ export function AppLayout() {
           >
             <Menu size={18} />
           </button>
-          <span className="lg:hidden" />
-          <NotificationBell />
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
         </header>
         <main className="flex-1 overflow-y-auto bg-muted/30">
           <Outlet />
