@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { ProtectedRoute, RequireAdmin, PublicOnlyRoute } from "@/routes/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { LoginPage } from "@/pages/auth/LoginPage";
@@ -12,6 +12,7 @@ import { PendingPage } from "@/pages/PendingPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { CalendarPage } from "@/pages/CalendarPage";
+import { MemberCalendarPage } from "@/pages/MemberCalendarPage";
 import { ProjectsPage } from "@/pages/ProjectsPage";
 import { ProjectDetailPage } from "@/pages/ProjectDetailPage";
 import { AdminUsersPage } from "@/pages/admin/AdminUsersPage";
@@ -23,6 +24,11 @@ import { AdminSettingsPage } from "@/pages/admin/AdminSettingsPage";
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false } },
 });
+
+function CalendarRoute() {
+  const { user } = useAuth();
+  return user?.role === "admin" ? <CalendarPage /> : <MemberCalendarPage />;
+}
 
 export default function App() {
   return (
@@ -42,7 +48,7 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route element={<AppLayout />}>
                 <Route path="/" element={<DashboardPage />} />
-                <Route path="/calendar" element={<CalendarPage />} />
+                <Route path="/calendar" element={<CalendarRoute />} />
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/projects/:id" element={<ProjectDetailPage />} />
                 <Route path="/requests" element={<RequestsPage />} />

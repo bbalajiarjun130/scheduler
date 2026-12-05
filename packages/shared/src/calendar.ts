@@ -63,3 +63,15 @@ export interface CalendarEventView {
   createdBy: string;
   completedHours?: number;
 }
+
+/** What a regular user is allowed to see of a meeting: no ids or settings meant for the admin. */
+export interface MemberEventView {
+  id: string;
+  title: string;
+  description?: string;
+  start: string;
+  end: string;
+  location?: string;
+  meetUrl?: string;
+  projectName?: string;
+}

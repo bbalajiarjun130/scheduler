@@ -7,12 +7,15 @@ import {
   createEventSchema,
   updateEventSchema,
   eventRangeQuerySchema,
+  type MemberEventView,
 } from "@scheduler/shared";
 import { CalendarEvent } from "../models/CalendarEvent.js";
 import { Project } from "../models/Project.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../middleware/errorHandler.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireAuth, requireRole, requireApproved } from "../middleware/auth.js";
+import { MeetingRequest } from "../models/MeetingRequest.js";
+import { getViewableProjectIds } from "../services/permissionService.js";
 import { listOccurrencesInRange, checkConflict, isValidObjectId, toExpanded } from "../services/calendarService.js";
 import { toEventView } from "../utils/serializers.js";
 import { recordAudit } from "../services/auditService.js";
@@ -20,6 +23,44 @@ import { syncMeetingRequestFromEventChange } from "../services/meetingSyncServic
 import { updateGoogleCalendarEvent, deleteGoogleCalendarEvent } from "../services/googleCalendarService.js";
 
 export const eventsRouter = Router();
+
+// --- Member-facing, read-only. Must stay above the admin-only guard below. ---
+
+// A user sees meetings that came from their own approved requests, plus non-private
+// meetings on projects they can view. Nothing else on the calendar is exposed.
+eventsRouter.get(
+  "/mine",
+  requireAuth,
+  requireApproved,
+  asyncHandler(async (req, res) => {
+    const { start, end } = eventRangeQuerySchema.parse(req.query);
+    if (end.getTime() - start.getTime() > 100 * 24 * 60 * 60 * 1000) throw ApiError.badRequest("Date range is too large");
+
+    const [projectIds, ownRequests] = await Promise.all([
+      getViewableProjectIds(req.user!._id),
+      MeetingRequest.find({ requesterId: req.user!._id, resultingEventId: { $exists: true } }).select("resultingEventId"),
+    ]);
+    const projects = await Project.find({ _id: { $in: projectIds } }).select("name");
+    const projectNames = new Map(projects.map((p) => [p._id.toString(), p.name]));
+    const ownEventIds = new Set(ownRequests.map((r) => r.resultingEventId!.toString()));
+
+    const events: MemberEventView[] = (await listOccurrencesInRange(start, end))
+      .filter((e) => e.type === "meeting" && e.status !== "cancelled")
+      .filter((e) => ownEventIds.has(e.masterId) || (!e.isPrivate && !!e.projectId && projectNames.has(e.projectId)))
+      .map((e) => ({
+        id: e.id,
+        title: e.title,
+        description: e.description,
+        start: e.start.toISOString(),
+        end: e.end.toISOString(),
+        location: e.location,
+        meetUrl: e.meetUrl,
+        projectName: e.projectId ? projectNames.get(e.projectId) : undefined,
+      }));
+
+    res.json({ events });
+  })
+);
 
 eventsRouter.use(requireAuth, requireRole("admin"));
 

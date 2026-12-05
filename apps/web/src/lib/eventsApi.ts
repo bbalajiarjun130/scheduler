@@ -1,9 +1,14 @@
-import type { CalendarEventView, CreateEventInput, UpdateEventInput } from "@scheduler/shared";
+import type { CalendarEventView, CreateEventInput, MemberEventView, UpdateEventInput } from "@scheduler/shared";
 import { api } from "./apiClient";
 
 export function fetchEvents(start: Date, end: Date) {
   const params = new URLSearchParams({ start: start.toISOString(), end: end.toISOString() });
   return api.get<{ events: CalendarEventView[] }>(`/events?${params.toString()}`).then((r) => r.events);
+}
+
+export function fetchMyEvents(start: Date, end: Date) {
+  const params = new URLSearchParams({ start: start.toISOString(), end: end.toISOString() });
+  return api.get<{ events: MemberEventView[] }>(`/events/mine?${params.toString()}`).then((r) => r.events);
 }
 
 export function createEvent(input: CreateEventInput) {

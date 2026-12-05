@@ -217,6 +217,46 @@ describe("granular permissions", () => {
     expect(write.status).toBe(403);
   });
 
+  it("member calendar shows only own approved meetings and non-private meetings on their projects", async () => {
+    const { cookies, id } = await signupApprovedUser(adminCookies, "calendar@example.com");
+    const mineProject = await request(app).post("/api/projects").set("Cookie", adminCookies).send({ name: "Mine" });
+    const otherProject = await request(app).post("/api/projects").set("Cookie", adminCookies).send({ name: "Other" });
+    const projectId = mineProject.body.project.id;
+    await request(app).post(`/api/projects/${projectId}/collaborators`).set("Cookie", adminCookies).send({ userId: id });
+
+    const base = farFutureWeekday().getTime();
+    const at = (hour: number) => new Date(base + hour * 60 * 60 * 1000).toISOString();
+    const create = (hour: number, extra: Record<string, unknown>) =>
+      request(app)
+        .post("/api/events")
+        .set("Cookie", adminCookies)
+        .send({ type: "meeting", start: at(hour), end: at(hour + 1), timezone: "UTC", ...extra });
+
+    await create(0, { title: "Project sync", projectId });
+    await create(2, { title: "Private on my project", projectId, isPrivate: true });
+    await create(4, { title: "Other project", projectId: otherProject.body.project.id });
+    await create(6, { title: "No project" });
+    await create(8, { title: "Work block", type: "work_session", projectId, isPrivate: false });
+
+    const requested = await request(app).post("/api/meeting-requests").set("Cookie", cookies).send({
+      category: "general",
+      title: "My request",
+      start: at(24 * 7),
+      durationMinutes: 30,
+      format: "in_person",
+    });
+    await request(app).post(`/api/meeting-requests/${requested.body.request.id}/approve`).set("Cookie", adminCookies).send({});
+
+    const range = { start: at(-24), end: at(24 * 9) };
+    const res = await request(app).get("/api/events/mine").query(range).set("Cookie", cookies);
+    expect(res.status).toBe(200);
+    expect(res.body.events.map((e: { title: string }) => e.title)).toEqual(["Project sync", "My request"]);
+
+    // Still no access to the admin's full calendar.
+    const full = await request(app).get("/api/events").query(range).set("Cookie", cookies);
+    expect(full.status).toBe(403);
+  });
+
   it("admins bypass all permission checks", async () => {
     const res = await request(app).post("/api/meeting-requests").set("Cookie", adminCookies).send({
       category: "general",
