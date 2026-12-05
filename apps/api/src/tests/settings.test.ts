@@ -36,7 +36,7 @@ describe("settings", () => {
     const res = await request(app).get("/api/settings").set("Cookie", adminCookies);
     expect(res.status).toBe(200);
     expect(res.body.bufferMinutes).toBe(10);
-    expect(res.body.availableDurations).toEqual([15, 30, 45, 60]);
+    expect(res.body.availableDurations).toEqual([15, 30, 45, 60, 90, 120]);
     expect(res.body.notifyEmailOnMeetingRequest).toBe(true);
   });
 

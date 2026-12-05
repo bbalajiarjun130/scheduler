@@ -9,7 +9,7 @@ import { fetchUsers } from "@/lib/usersApi";
 import { fetchProjects } from "@/lib/projectsApi";
 import { fetchUserPermissions, updateUserPermissions, updateProjectPermission, revokeProjectPermission } from "@/lib/permissionsApi";
 
-const durationOptions = [15, 30, 45, 60, 90];
+const durationOptions = [15, 30, 45, 60, 90, 120];
 
 export function AdminPermissionsPage() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);

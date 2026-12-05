@@ -13,7 +13,7 @@ const settingsSchema = new Schema(
     minNoticeHours: { type: Number, default: 24 },
     maxAdvanceDays: { type: Number, default: 60 },
 
-    availableDurations: { type: [Number], default: [15, 30, 45, 60] },
+    availableDurations: { type: [Number], default: [15, 30, 45, 60, 90, 120] },
     defaultMeetingFormat: { type: String, enum: ["online", "in_person"], default: "online" },
     socialSchedulingEnabled: { type: Boolean, default: true },
 

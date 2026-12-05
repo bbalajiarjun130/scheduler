@@ -24,11 +24,11 @@ export function NewRequestDialog({ onClose, onCreated }: { onClose: () => void; 
   const [format, setFormat] = useState<MeetingFormat>("online");
   const [location, setLocation] = useState("");
   const [duration, setDuration] = useState(30);
-  const [rangeFrom, setRangeFrom] = useState(() => new Date().toISOString().slice(0, 10));
-  const [rangeTo, setRangeTo] = useState(() => {
+  // The day being searched, as a local YYYY-MM-DD. Starts on tomorrow.
+  const [date, setDate] = useState(() => {
     const d = new Date();
-    d.setDate(d.getDate() + 14);
-    return d.toISOString().slice(0, 10);
+    d.setDate(d.getDate() + 1);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   });
   const [selectedSlot, setSelectedSlot] = useState<{ start: string; end: string } | null>(null);
   const [slotsLoaded, setSlotsLoaded] = useState(false);
@@ -54,10 +54,23 @@ export function NewRequestDialog({ onClose, onCreated }: { onClose: () => void; 
     isFetching,
     isError,
   } = useQuery({
-    queryKey: ["availability", rangeFrom, rangeTo, duration, category, projectId],
-    queryFn: () => fetchAvailability(new Date(rangeFrom), new Date(rangeTo), duration, category, projectId || undefined),
+    queryKey: ["availability", date, duration, category, projectId],
+    queryFn: () => {
+      // Midnight to midnight in the viewer's own timezone.
+      const start = new Date(`${date}T00:00:00`);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      return fetchAvailability(start, end, duration, category, projectId || undefined);
+    },
     enabled: false,
   });
+
+  // Results belong to one search, so clear them when any of its inputs change.
+  useEffect(() => {
+    setSlotsLoaded(false);
+    setSelectedSlot(null);
+    setError(null);
+  }, [date, duration, category, projectId]);
 
   async function handleFindTimes() {
     setSlotsLoaded(true);
@@ -172,27 +185,21 @@ export function NewRequestDialog({ onClose, onCreated }: { onClose: () => void; 
 
         <div className="rounded-md border border-border p-3">
           <p className="mb-2 text-xs text-muted-foreground">
-            Pick a date range, then "Find times" shows real open slots — already excluding anything on the
+            Pick a day, then "Find times" shows real open slots — already excluding anything on the
             calendar and the required buffer between events.
           </p>
           <div className="mb-2 flex items-end justify-between gap-2">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex flex-col gap-1">
-                <Label className="text-xs">From</Label>
-                <Input type="date" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} />
-              </div>
-              <div className="flex flex-col gap-1">
-                <Label className="text-xs">To</Label>
-                <Input type="date" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} />
-              </div>
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs">Date</Label>
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
-            <Button type="button" size="sm" variant="secondary" onClick={handleFindTimes} disabled={isFetching}>
+            <Button type="button" size="sm" variant="secondary" onClick={handleFindTimes} disabled={isFetching || !date}>
               {isFetching ? "Searching..." : "Find times"}
             </Button>
           </div>
 
           {slotsLoaded && !isFetching && !isError && slots.length === 0 && (
-            <p className="text-sm text-muted-foreground">No open times in that range.</p>
+            <p className="text-sm text-muted-foreground">No open times on that day.</p>
           )}
 
           {Object.entries(slotsByDay).length > 0 && (
